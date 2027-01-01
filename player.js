@@ -171,6 +171,10 @@
   const { PlayerState, MessageType } = cast.framework.messages, { EventType } = cast.framework.events;
   manager.setMediaElement(video);
 
+  // Where in the title its stream begins and how long the title is, in seconds, when the stream itself can't say.
+  let timeline = {};
+  function setTimeline(given) { timeline = checked(given, {}, { startsAt: isBetween(0, 1e6), duration: isBetween(1, 1e6) }); }
+
   const CAN_EDIT_TRACKS = 1 << 12;
   let hasStarted = false;
   manager.setMessageInterceptor(MessageType.LOAD, request => {
@@ -188,6 +192,7 @@
     }
     if (data.look) setLook(data.look); else if (data.theme) setLook({ colours: data.theme });
     showLook();
+    setTimeline(data.timeline);
     setTitle(details.title, details.images && details.images[0] && details.images[0].url);
     setState("opening");
     return request;
@@ -209,7 +214,7 @@
 
   function update() {
     const state = manager.getPlayerState();
-    setTime(manager.getCurrentTimeSec(), manager.getDurationSec(), (manager.getMediaInformation() || {}).streamType === "LIVE");
+    setTime(manager.getCurrentTimeSec() + (timeline.startsAt || 0), timeline.duration || manager.getDurationSec(), (manager.getMediaInformation() || {}).streamType === "LIVE");
     // Google's part says "playing" seconds before the first picture: the film has started once it has moved.
     if (state === PlayerState.PLAYING && video.played.length) hasStarted = true;
     if (state === PlayerState.PLAYING) setState(hasStarted ? "playing" : "opening");
@@ -232,6 +237,7 @@
   context.addCustomMessageListener(CHANNEL, event => {
     const message = contents(event);
     if (message.look) { setLook(message.look); showLook(); }
+    if (message.timeline) { setTimeline(message.timeline); update(); }
     takeSubtitles(message.subtitles);
   });
   context.addCustomMessageListener(OLD_CHANNEL, event => takeSubtitles(contents(event)));

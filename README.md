@@ -136,6 +136,7 @@ Both of these are optional, and go in the media's `customData`:
 | Field | What it does |
 | --- | --- |
 | `handedOver` | `true` loads the video with `crossorigin="anonymous"`, for a server that redirects to another one. Both must send CORS headers |
+| `timeline` | Where the stream begins in the title, and how long the title is: [see below](#a-stream-without-a-timeline) |
 | `film` | An ID of your choice. It turns on the two features below |
 
 ### Subtitles from your app
@@ -148,6 +149,15 @@ channel, in as many parts as you like:
 ```
 
 `lines` are start and end in milliseconds, and the text. `track` is the `trackId` of one of the media tracks you sent.
+
+### A stream without a timeline
+
+A film your app converts on the way has no length, and after a jump it begins in the middle. Say where, in seconds, as `timeline`
+in `customData`, or later on the same channel when you know more:
+
+```json
+{ "timeline": { "startsAt": 1325, "duration": 5400 } }
+```
 
 ### Languages
 

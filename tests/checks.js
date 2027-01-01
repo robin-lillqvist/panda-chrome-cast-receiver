@@ -44,6 +44,9 @@ ok('nonsense gives the usual look',[src(),document.getElementById('stylesheet'),
 ok('and a clock',text('clock').length,5);ok('nothing stays from the look before',[style('text'),text('welcome-text')],[usual.colours.text,usual.welcome]);
 for(const odd of [null,5,'x',[]])send(odd);ok('odd looks are survived',text('welcome-text'),usual.welcome);
 send({name:'<img src=x>'});ok('a name is only text',[text('name'),document.querySelector('#name img')],['<img src=x>',null]);
+I.LOAD({media:{customData:{timeline:{startsAt:600}},metadata:{}}});fire('PLAYING','t');ok('a stream from the middle',text('position'),'10:12');
+custom[channel]({data:{timeline:{startsAt:600,duration:1212}}});ok('its length, said later',text('remaining'),'-10:00');
+I.LOAD({media:{customData:{},metadata:{}}});fire('PLAYING','t');ok('the next title has its own',text('position'),'0:12');
 I.LOAD({media:{customData:{look:{name:'With a film'}},metadata:{}}});ok('a look with a film',text('name'),'With a film');
 I.LOAD({media:{metadata:{}}});ok('a film without one keeps it',text('name'),'With a film');
 I.LOAD({media:{customData:{theme:{background:'#111111',panda:'visor'}},metadata:{}}});ok('an older app: its colours',[style('background'),text('name')],['#111111',usual.name]);
