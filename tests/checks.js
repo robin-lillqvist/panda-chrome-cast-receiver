@@ -27,7 +27,9 @@ ok('and its picks',I.EDIT({x:1}),{x:1});ok('its title shows',document.querySelec
 const c=window.castPlayerConfig, logo=()=>document.getElementById('logo').getAttribute('src'), fill=()=>document.documentElement.style.getPropertyValue('--fill');
 ok('name',[document.title,document.getElementById('name').textContent],[c.name,c.name]);ok('welcome',document.getElementById('welcome-text').textContent,c.welcome);
 const main=(c.logos||{}).main||null;ok('logo',logo(),main);
-castPlayer.setTheme({logo:'https://example.com/x.png'});ok('no picture from outside',logo(),main);castPlayer.setTheme({logo:'constructor'});ok('nor an odd name',logo(),main);
+castPlayer.setTheme({logo:'https://example.com/x.png'});ok('a logo by its address',logo(),'https://example.com/x.png');
+document.getElementById('logo').onerror();ok('one that fails gives way',logo(),main);document.getElementById('logo').onerror();ok('and never goes round',logo(),null);
+castPlayer.setTheme({logo:'http://example.com/x.png'});ok('only https',logo(),main);castPlayer.setTheme({logo:'javascript:1'});ok('and nothing else',logo(),main);castPlayer.setTheme({});ok('no logo asked for',logo(),main);castPlayer.setTheme({logo:'constructor'});ok('nor an odd name',logo(),main);
 for(const [name,file] of Object.entries(c.logos||{})){castPlayer.setTheme({logo:name});ok('logo '+name,logo(),file);castPlayer.setTheme({panda:name});ok('the old way, '+name,logo(),file)}
 castPlayer.setTheme({fill:['#010203']});ok('one colour',fill(),'linear-gradient(90deg, #010203, #010203)');castPlayer.setTheme({fill:['red;}']});ok('only real colours',fill(),'linear-gradient(90deg, #010203, #010203)');
 document.body.innerHTML='<pre>'+out.join('\n')+'</pre>';document.title='done';

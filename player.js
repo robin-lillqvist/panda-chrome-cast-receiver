@@ -48,10 +48,14 @@
     at("played").style.clipPath = `inset(0 ${left}% 0 0 round 1vw)`;
   }
 
-  /** Only the pictures config.js names: an app can't have any other shown. */
-  function setLogo(name) {
-    const picture = Object.prototype.hasOwnProperty.call(config.logos, name) ? config.logos[name] : config.logos.main;
-    for (const image of document.querySelectorAll("[data-logo]")) if (picture) image.src = picture; else image.removeAttribute("src");
+  /** A picture config.js names, or the https address of any other. One that doesn't load gives way to the usual one. */
+  function setLogo(logo) {
+    const isNamed = Object.prototype.hasOwnProperty.call(config.logos, logo), usual = config.logos.main;
+    const picture = isNamed ? config.logos[logo] : /^https:\/\//i.test(logo) ? logo : usual;
+    for (const image of document.querySelectorAll("[data-logo]")) {
+      image.onerror = () => { if (usual && image.getAttribute("src") !== usual) image.src = usual; else image.removeAttribute("src"); };
+      if (!picture) image.removeAttribute("src"); else if (image.getAttribute("src") !== picture) image.src = picture;
+    }
   }
 
   function setName() {

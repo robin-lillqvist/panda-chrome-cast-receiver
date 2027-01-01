@@ -25,7 +25,7 @@ Nothing special: an ordinary load request plays, with the title and first pictur
 
 | Field | What it does |
 | --- | --- |
-| `theme` | Colours for this film: `background`, `glow`, `fill` (a list), `badge`, `badgeText`, all `#RRGGBB`, and `logo`, the name of a picture in `config.js` |
+| `theme` | Colours for this film: `background`, `glow`, `fill` (a list), `badge`, `badgeText`, all `#RRGGBB`, and `logo`: the name of a picture in `config.js`, or the `https` address of any other |
 | `handedOver` | `true` loads the video with `crossorigin="anonymous"`, for a server that redirects to another one. Both must send CORS headers |
 | `film` | An ID of your choice. It turns on the two features below |
 

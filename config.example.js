@@ -7,8 +7,9 @@ window.castPlayerConfig = {
   welcome: "Ready to play.",
   // What a live channel's badge says.
   live: "LIVE",
-  // Your pictures: PNG or SVG with a see-through background, at least 400 px high. `main` is the usual one; an app can ask for
-  // another by its name (customData.theme.logo). Leave the list empty for no picture.
+  // Your pictures: PNG or SVG with a see-through background, at least 400 px high. A file beside this one or an https address, like
+  // { main: "https://example.com/logo.png" }. `main` is the usual one; an app can ask for another by its name, or send an address
+  // (customData.theme.logo). Leave the list empty for no picture.
   logos: {},
   // #RRGGBB. `fill` is the progress bar: one colour, or several for a gradient from left to right.
   colours: { background: "#101014", glow: "#3A3F55", fill: ["#FFFFFF"], badge: "#D32F2F", badgeText: "#FFFFFF" },
