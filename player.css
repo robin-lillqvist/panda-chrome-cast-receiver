@@ -1,7 +1,7 @@
 /* Drawn for a TV: every size follows the screen's width (1vw = 19.2 px on a 1080p screen). Only opacity and transform move, and
-   nothing is blurred over the film: the oldest Chromecasts are slow. The colours are Glass's; the app sends its theme's own. */
+   nothing is blurred over the film: the oldest Chromecasts are slow. The colours come from config.js; an app can send its own. */
 :root {
-  --background: #050A1A; --glow: #1B4FD0; --fill: linear-gradient(90deg, #5FE0FF, #2F8BFF); --badge: #2A6BF5; --badge-text: #fff;
+  --background: #101014; --glow: #3A3F55; --fill: linear-gradient(90deg, #fff, #fff); --badge: #D32F2F; --badge-text: #fff;
   --side: 5vw; --foot: 4.2vw; --radius: .6vw;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -14,11 +14,13 @@ section, header, #backdrop, #spinner, #paused { opacity: 0; transition: opacity 
 .glow { position: absolute; inset: 0; opacity: .55; background: radial-gradient(60vw 42vw at 50% 0, var(--glow), transparent 72%); }
 
 header { top: 0; left: 0; right: 0; padding: 2.6vw var(--side) 5vw; background: linear-gradient(rgba(0, 0, 0, .8), rgba(0, 0, 0, .65) 45%, transparent); display: flex; justify-content: space-between; align-items: center; }
-#panda { height: 4.4vw; }
+[data-logo]:not([src]) { visibility: hidden; }
+#logo { height: 4.4vw; }
 #clock { font-size: 1.8vw; font-weight: 500; font-variant-numeric: tabular-nums; text-shadow: 0 0 .6vw rgba(0, 0, 0, .8); }
 
 #welcome { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-#welcome-panda { height: 17vw; }
+#welcome-logo { height: 17vw; }
+#welcome-logo:not([src]) { display: none; }
 h1 { margin-top: 1.6vw; font-size: 5vw; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
 h1 b { background: var(--fill); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #welcome p { margin-top: 1vw; font-size: 1.8vw; color: rgba(255, 255, 255, .78); }

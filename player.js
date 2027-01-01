@@ -1,12 +1,15 @@
-// Panda Player on the Chromecast. Google's SDK does the casting (loading, play, pause, seek from the phone); the screens are ours.
-// The app sends, in customData: `theme` (its colours and which panda) and `handedOver` (the film starts at the phone, which hands
+// A player for Chromecast. Google's SDK does the casting (loading, play, pause, seek from the phone); the screens are ours, and
+// config.js gives them their name, pictures and colours. It plays what any app casts; the README says what an app can add.
+// An app can send, in customData: `theme` (its colours and which logo), `handedOver` (the film starts at the phone, which hands
 // it over to the provider: that takes a video element with crossorigin) and `film` (an id, the same one its subtitles come with).
-// The film's languages come as media tracks. They are only a menu on the phone: what is picked there is reported back, and the app then
+// With a `film`, its languages come as media tracks. They are only a menu on the phone: what is picked there is reported back, and the app then
 // sends those subtitles, or loads the film again with the other audio. Nothing about the film is kept or sent anywhere.
 (function () {
   const at = id => document.getElementById(id);
   const body = document.body, video = at("video");
-  const SHOWN_FOR = 5000; // how long the controls stay after something happened
+  const config = Object.assign({ name: "Cast Player", accent: "", welcome: "Ready to play.", live: "LIVE", logos: {}, colours: {}, clock: "24h", controlsFor: 5,
+    subtitlesNamespace: "urn:x-cast:castplayer.subtitles" }, window.castPlayerConfig);
+  const write = (id, text) => { if (at(id)) at(id).textContent = text; };
 
   let hideTimer = null;
   function showControls(staysOn) {
@@ -14,7 +17,7 @@
     body.classList.add("shows-controls");
     // How high the controls reach (their shade's upper part is empty), for the subtitles above them.
     document.documentElement.style.setProperty("--controls", `calc(${at("controls").offsetHeight}px - 10.5vw)`);
-    if (!staysOn) hideTimer = setTimeout(() => body.classList.remove("shows-controls"), SHOWN_FOR);
+    if (!staysOn) hideTimer = setTimeout(() => body.classList.remove("shows-controls"), config.controlsFor * 1000);
   }
 
   function setState(state) {
@@ -45,6 +48,21 @@
     at("played").style.clipPath = `inset(0 ${left}% 0 0 round 1vw)`;
   }
 
+  /** Only the pictures config.js names: an app can't have any other shown. */
+  function setLogo(name) {
+    const picture = Object.prototype.hasOwnProperty.call(config.logos, name) ? config.logos[name] : config.logos.main;
+    for (const image of document.querySelectorAll("[data-logo]")) if (picture) image.src = picture; else image.removeAttribute("src");
+  }
+
+  function setName() {
+    const { name, accent } = config, hasAccent = accent && name.endsWith(accent);
+    document.title = name;
+    write("name", hasAccent ? name.slice(0, -accent.length) : name);
+    if (hasAccent && at("name")) at("name").appendChild(document.createElement("b")).textContent = accent;
+    write("welcome-text", config.welcome);
+    write("live", config.live);
+  }
+
   const colour = /^#[0-9a-f]{6}$/i;
   function setTheme(theme) {
     if (!theme) return;
@@ -55,7 +73,7 @@
     if (Array.isArray(theme.fill) && theme.fill.length && theme.fill.every(value => colour.test(value))) {
       set("--fill", `linear-gradient(90deg, ${theme.fill.concat(theme.fill.length === 1 ? theme.fill : []).join(", ")})`);
     }
-    for (const id of ["panda", "welcome-panda"]) at(id).src = theme.panda === "visor" ? "panda-visor.png" : "panda.png";
+    setLogo(theme.logo || theme.panda); // `panda`: Panda Player's first versions
   }
 
   // What can be picked, and what is. Until the viewer picked something, the first subtitles that arrive are on.
@@ -86,15 +104,28 @@
     if (at("subtitles").textContent !== text) at("subtitles").textContent = text;
   }
 
-  function tick() { at("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false }); }
+  function tick() {
+    const is12 = config.clock === "12h";
+    write("clock", config.clock === "off" ? "" : new Date().toLocaleTimeString([], { hour: is12 ? "numeric" : "2-digit", minute: "2-digit", hour12: is12 }));
+  }
+  setName();
+  setTheme(config.colours);
   tick();
   setInterval(tick, 5000);
 
-  window.pandaPlayer = { setState, setTitle, setTime, setTheme, showControls, subtitlesFor, addSubtitles, showSubtitles, setTracks, pick };
-  if (new URLSearchParams(location.search).has("preview")) return; // looked at in a browser, without a Chromecast
+  window.castPlayer = { setState, setTitle, setTime, setTheme, showControls, subtitlesFor, addSubtitles, showSubtitles, setTracks, pick };
+  // Looked at in a browser, without a Chromecast: index.html?preview, or ?preview=opening, playing, paused, buffering.
+  const preview = new URLSearchParams(location.search).get("preview");
+  if (preview !== null) {
+    setTitle("The title of a film");
+    setTime(1325, 5400);
+    setState(preview || "idle");
+    if (preview === "playing") showControls(true);
+    return;
+  }
 
   const context = cast.framework.CastReceiverContext.getInstance(), manager = context.getPlayerManager();
-  const SUBTITLES = "urn:x-cast:pandaplayer.subtitles";
+  const SUBTITLES = config.subtitlesNamespace;
   const { PlayerState, MessageType } = cast.framework.messages, { EventType } = cast.framework.events;
   manager.setMediaElement(video);
 
@@ -106,10 +137,13 @@
     if (data.handedOver) video.crossOrigin = "anonymous"; else video.removeAttribute("crossorigin");
     const goesOn = Boolean(data.film) && subtitles.film === data.film; // the same film again, in another language
     subtitlesFor(data.film);
-    setTracks(media.tracks, request.activeTrackIds, goesOn);
-    // Google's part would look for them in the film.
-    delete media.tracks;
-    delete request.activeTrackIds;
+    // Without a film's id they are ordinary tracks, with addresses of their own: those are Google's part's.
+    setTracks(data.film ? media.tracks : [], data.film ? request.activeTrackIds : [], goesOn);
+    if (data.film) {
+      // Google's part would look for them in the film.
+      delete media.tracks;
+      delete request.activeTrackIds;
+    }
     setTheme(data.theme);
     setTitle(details.title, details.images && details.images[0] && details.images[0].url);
     setState("opening");
