@@ -1,6 +1,8 @@
 // Panda Player on the Chromecast. Google's SDK does the casting (loading, play, pause, seek from the phone); the screens are ours.
 // The app sends, in customData: `theme` (its colours and which panda) and `handedOver` (the film starts at the phone, which hands
-// it over to the provider: that takes a video element with crossorigin) and `film` (an id, the same one its subtitles come with). Nothing about the film is kept or sent anywhere.
+// it over to the provider: that takes a video element with crossorigin) and `film` (an id, the same one its subtitles come with).
+// The film's languages come as media tracks. They are only a menu on the phone: what is picked there is reported back, and the app then
+// sends those subtitles, or loads the film again with the other audio. Nothing about the film is kept or sent anywhere.
 (function () {
   const at = id => document.getElementById(id);
   const body = document.body, video = at("video");
@@ -56,17 +58,31 @@
     for (const id of ["panda", "welcome-panda"]) at(id).src = theme.panda === "visor" ? "panda-visor.png" : "panda.png";
   }
 
-  // Subtitles: the app reads them out of the film and sends them in batches, [start, end, text] in milliseconds.
-  let subtitles = { film: null, lines: [] };
-  function subtitlesFor(film) { if (subtitles.film !== film) subtitles = { film, lines: [] }; }
+  // What can be picked, and what is. Until the viewer picked something, the first subtitles that arrive are on.
+  let tracks = [], active = [], isPicked = false;
+  const isText = id => tracks.some(track => track.trackId === id && track.type === "TEXT");
+  function setTracks(list, ids, goesOn) { tracks = list || []; active = ids || []; isPicked = Boolean(goesOn) || active.some(isText); }
+  function pick(ids) { active = ids || []; isPicked = true; }
+
+  // Subtitles: the app reads them out of the film and sends them in batches, [start, end, text] in milliseconds, by track
+  // (older versions of the app: one track, without a number).
+  let subtitles = { film: null, lines: {} };
+  function subtitlesFor(film) { if (subtitles.film !== film) subtitles = { film, lines: {} }; }
+  /** True when these subtitles are now on. */
   function addSubtitles(message) {
-    if (!message || !Array.isArray(message.lines)) return;
+    if (!message || !Array.isArray(message.lines)) return false;
     subtitlesFor(message.film);
-    subtitles.lines = subtitles.lines.concat(message.lines).sort((a, b) => a[0] - b[0]);
+    const lines = (subtitles.lines[message.track] || []).concat(message.lines).sort((a, b) => a[0] - b[0] || (a.join() < b.join() ? -1 : 1));
+    // Picked again before all of them had come, they come once more from the start.
+    subtitles.lines[message.track] = lines.filter((line, i) => !i || line.join() !== lines[i - 1].join());
+    if (isPicked || !isText(message.track)) return false;
+    pick(active.concat(message.track));
+    return true;
   }
   function showSubtitles(seconds) {
     const now = seconds * 1000, isPlaying = ["playing", "paused", "buffering"].includes(body.dataset.state);
-    const text = isPlaying ? subtitles.lines.filter(line => line[0] <= now && now < line[1]).map(line => line[2]).join("\n") : "";
+    const lines = subtitles.lines[active.find(isText)] || [];
+    const text = isPlaying ? lines.filter(line => line[0] <= now && now < line[1]).map(line => line[2]).join("\n") : "";
     if (at("subtitles").textContent !== text) at("subtitles").textContent = text;
   }
 
@@ -74,7 +90,7 @@
   tick();
   setInterval(tick, 5000);
 
-  window.pandaPlayer = { setState, setTitle, setTime, setTheme, showControls, subtitlesFor, addSubtitles, showSubtitles };
+  window.pandaPlayer = { setState, setTitle, setTime, setTheme, showControls, subtitlesFor, addSubtitles, showSubtitles, setTracks, pick };
   if (new URLSearchParams(location.search).has("preview")) return; // looked at in a browser, without a Chromecast
 
   const context = cast.framework.CastReceiverContext.getInstance(), manager = context.getPlayerManager();
@@ -87,11 +103,31 @@
     const media = request.media, data = media.customData || {}, details = media.metadata || {};
     hasStarted = false;
     if (data.handedOver) video.crossOrigin = "anonymous"; else video.removeAttribute("crossorigin");
+    const goesOn = Boolean(data.film) && subtitles.film === data.film; // the same film again, in another language
     subtitlesFor(data.film);
+    setTracks(media.tracks, request.activeTrackIds, goesOn);
+    // Google's part would look for them in the film.
+    delete media.tracks;
+    delete request.activeTrackIds;
     setTheme(data.theme);
     setTitle(details.title, details.images && details.images[0] && details.images[0].url);
     setState("opening");
     return request;
+  });
+
+  const CAN_EDIT_TRACKS = 1 << 12;
+  manager.setMessageInterceptor(MessageType.MEDIA_STATUS, status => {
+    if (!tracks.length || !status) return status;
+    if (status.media) status.media = Object.assign({}, status.media, { tracks });
+    status.activeTrackIds = active;
+    status.supportedMediaCommands |= CAN_EDIT_TRACKS;
+    return status;
+  });
+  manager.setMessageInterceptor(MessageType.EDIT_TRACKS_INFO, request => {
+    if (!tracks.length) return request;
+    pick(request.activeTrackIds);
+    manager.broadcastStatus(true, request.requestId);
+    return null;
   });
 
   function update() {
@@ -104,7 +140,9 @@
   }
   manager.addEventListener([EventType.PLAYING, EventType.PAUSE, EventType.BUFFERING, EventType.TIME_UPDATE, EventType.MEDIA_FINISHED], update);
   manager.addEventListener([EventType.SEEKING, EventType.SEEKED], () => { update(); if (hasStarted) showControls(body.dataset.state !== "playing"); });
-  context.addCustomMessageListener(SUBTITLES, event => addSubtitles(typeof event.data === "string" ? JSON.parse(event.data) : event.data));
+  context.addCustomMessageListener(SUBTITLES, event => {
+    if (addSubtitles(typeof event.data === "string" ? JSON.parse(event.data) : event.data)) manager.broadcastStatus(true);
+  });
   setInterval(() => showSubtitles(video.currentTime), 100);
   context.start({ customNamespaces: { [SUBTITLES]: cast.framework.system.MessageType.JSON } });
 })();
