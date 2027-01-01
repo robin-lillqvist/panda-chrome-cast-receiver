@@ -1,11 +1,12 @@
 /* Drawn for a TV: every size follows the screen's width (1vw = 19.2 px on a 1080p screen). Only opacity and transform move, and
-   nothing is blurred over the film: the oldest Chromecasts are slow. The colours come from config.js; an app can send its own. */
+   nothing is blurred over the film: the oldest Chromecasts are slow. The app decides the look (setLook in player.js writes these variables). */
 :root {
-  --background: #101014; --glow: #3A3F55; --fill: linear-gradient(90deg, #fff, #fff); --badge: #D32F2F; --badge-text: #fff;
+  --background: #101014; --glow: #3A3F55; --fill: linear-gradient(90deg, #fff, #fff); --text: #fff; --badge: #C62828; --badge-text: #fff;
+  --subtitle-size: 1; --subtitle-colour: #fff; --subtitle-background: transparent;
   --side: 5vw; --foot: 4.2vw; --radius: .6vw;
 }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #000; color: #fff; font-family: Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font-family: Roboto, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body > * { position: absolute; }
 section, header, #backdrop, #spinner, #paused { opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
 
@@ -23,7 +24,7 @@ header { top: 0; left: 0; right: 0; padding: 2.6vw var(--side) 5vw; background: 
 #welcome-logo:not([src]) { display: none; }
 h1 { margin-top: 1.6vw; font-size: 5vw; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
 h1 b { background: var(--fill); -webkit-background-clip: text; background-clip: text; color: transparent; }
-#welcome p { margin-top: 1vw; font-size: 1.8vw; color: rgba(255, 255, 255, .78); }
+#welcome p { margin-top: 1vw; font-size: 1.8vw; opacity: .78; }
 
 .title { font-weight: 600; letter-spacing: -.01em; line-height: 1.18; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 #opening { inset: 0; padding: 0 var(--side); display: flex; align-items: center; justify-content: center; gap: 3.6vw; }
@@ -45,8 +46,10 @@ h1 b { background: var(--fill); -webkit-background-clip: text; background-clip: 
 .is-live #live { display: block; }
 
 /* White with a dark edge: readable over any picture without a box. They move up while the controls are on. */
-#subtitles { left: 10vw; right: 10vw; bottom: 4.5vw; margin: 0; text-align: center; white-space: pre-line; font-size: 2.9vw; font-weight: 600; line-height: 1.25;
+#subtitles { left: 10vw; right: 10vw; bottom: 4.5vw; margin: 0; text-align: center; white-space: pre-line; font-size: calc(2.9vw * var(--subtitle-size)); font-weight: 600; line-height: 1.25; color: var(--subtitle-colour);
   text-shadow: .13vw 0 #000, -.13vw 0 #000, 0 .13vw #000, 0 -.13vw #000, .1vw .1vw #000, -.1vw .1vw #000, .1vw -.1vw #000, -.1vw -.1vw #000, 0 .1vw .7vw #000; opacity: 1; transition: transform .2s ease-out; }
+#lines { padding: .05em .3em; background: var(--subtitle-background); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+#lines:empty { display: none; }
 .shows-controls #subtitles { transform: translateY(calc(4.5vw - var(--controls, 16vw))); }
 
 #paused { left: 50%; top: 50%; width: 9vw; height: 9vw; margin: -4.5vw; padding: 2.4vw; border-radius: 50%; background: rgba(0, 0, 0, .6); fill: #fff; }
@@ -58,5 +61,7 @@ h1 b { background: var(--fill); -webkit-background-clip: text; background-clip: 
 [data-state=idle] #controls, [data-state=opening] #controls, [data-state=idle] header { opacity: 0; }
 [data-state=opening] header { background: none; }
 [data-state=idle] #video, [data-state=opening] #video { visibility: hidden; }
+/* Black until the app has sent its look, or hasn't: never first one look, then another. */
+[data-look=waiting] #backdrop, [data-look=waiting] #welcome { opacity: 0; }
 /* Nothing turns unseen. */
 body:not([data-state=buffering]) #spinner, body:not([data-state=opening]) .track i { animation: none; }

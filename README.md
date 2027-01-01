@@ -1,41 +1,64 @@
 # Cast player
 
 A custom web receiver for Google Cast: the page a Chromecast opens when an app casts to it. It is made for films, series and live
-TV, and it is the player of Panda Player. Use it for your own app: the name, pictures and colours are in one file.
+TV. It works with any app as it is, and an app that wants to can decide how everything looks: name, logo, colours, subtitles,
+or the whole screen with a stylesheet of its own. It is the player of Panda Player.
 
 No build step and no dependencies but Google's own Cast SDK.
 
-## Make it yours
+## Start
 
-1. Fork this repository, or copy its files.
-2. Copy `config.example.js` over `config.js` and fill it in. Every setting is explained there.
-3. Delete `panda.png` and `panda-visor.png`, and add your own pictures (see [Licence](#licence)).
-4. Open `index.html?preview` in a browser to see the welcome screen. `?preview=opening`, `playing`, `paused` and `buffering` show
-   the others.
-5. Put the files on any web server with **https**, such as GitHub Pages.
-6. Register a *Custom Receiver* with that address in the [Google Cast SDK Developer Console](https://cast.google.com/publish/), and use the
+1. Fork this repository, or copy its files, and put them on any web server with **https**, such as GitHub Pages.
+2. Register a *Custom Receiver* with that address in the [Google Cast SDK Developer Console](https://cast.google.com/publish/), and use the
    application ID you get in your app. Until you publish it there, only Chromecasts you have registered can open it.
+
+That is all: an ordinary load request plays, with the title and first picture of its metadata, and live streams (`streamType`
+`LIVE`) get a badge instead of a progress bar.
 
 Host your own copy. This one changes whenever Panda Player needs it to.
 
-## What your app sends
+## Your own look
 
-Nothing special: an ordinary load request plays, with the title and first picture of its metadata, and live streams
-(`streamType` `LIVE`) get a badge instead of a progress bar. All of this, in the media's `customData`, is optional:
+Your app sends it as JSON on the channel `urn:x-cast:castplayer`, as soon as it has connected:
+
+```json
+{ "look": {
+  "name": "My Player",
+  "accent": "Player",
+  "welcome": "Choose something on your phone",
+  "logo": "https://example.com/logo.png",
+  "colours": { "background": "#050A1A", "glow": "#1B4FD0", "fill": ["#5FE0FF", "#2F8BFF"] }
+} }
+```
+
+- Send only what you want to change. **Every setting is listed and explained in [`look.js`](look.js)**, with its usual value; what you
+  leave out, or what isn't valid, gets that.
+- Each look replaces the one before it. Send a new one whenever you like, also during a film.
+- The same object can go with a film, as `look` in the media's `customData`.
+- The screen stays black for up to 2.5 seconds while the player waits for a look, so nobody sees two.
+- For anything else there is `stylesheet`, the https address of a CSS file that is loaded after [`player.css`](player.css). The elements are in
+  `index.html`, and `body[data-state]` is `idle`, `opening`, `playing`, `paused` or `buffering`.
+- No app to send it from? Change `look.js` in your copy.
+
+Try a look in a browser, without a Chromecast: `index.html?preview`, or `?preview=opening`, `playing`, `paused`, `buffering`, with your look
+after it: `?preview=playing&look={"colours":{"fill":["%23FF8800"]}}` (`%23` is `#`).
+
+## More for films
+
+Both of these are optional and go in the media's `customData`:
 
 | Field | What it does |
 | --- | --- |
-| `theme` | Colours for this film: `background`, `glow`, `fill` (a list), `badge`, `badgeText`, all `#RRGGBB`, and `logo`: the name of a picture in `config.js`, or the `https` address of any other |
 | `handedOver` | `true` loads the video with `crossorigin="anonymous"`, for a server that redirects to another one. Both must send CORS headers |
 | `film` | An ID of your choice. It turns on the two features below |
 
 ### Subtitles from your app
 
-For subtitles a Chromecast can't read by itself, such as those inside an MKV file. Send JSON messages on the
-`subtitlesNamespace` of your `config.js`, in as many parts as you like:
+For subtitles a Chromecast can't read by itself, such as those inside an MKV file. Send them on the same
+channel, in as many parts as you like:
 
 ```json
-{ "film": "the same ID", "track": 1004, "lines": [[61000, 63500, "Hello."]] }
+{ "subtitles": { "film": "the same ID", "track": 1004, "lines": [[61000, 63500, "Hello."]] } }
 ```
 
 `lines` are start and end in milliseconds, and the text. `track` is the `trackId` of one of the media tracks you sent.

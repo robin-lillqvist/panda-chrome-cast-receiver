@@ -1,14 +1,15 @@
-// A player for Chromecast. Google's SDK does the casting (loading, play, pause, seek from the phone); the screens are ours, and
-// config.js gives them their name, pictures and colours. It plays what any app casts; the README says what an app can add.
-// An app can send, in customData: `theme` (its colours and which logo), `handedOver` (the film starts at the phone, which hands
-// it over to the provider: that takes a video element with crossorigin) and `film` (an id, the same one its subtitles come with).
-// With a `film`, its languages come as media tracks. They are only a menu on the phone: what is picked there is reported back, and the app then
-// sends those subtitles, or loads the film again with the other audio. Nothing about the film is kept or sent anywhere.
+// A player for Chromecast. Google's SDK does the casting (loading, play, pause, seek from the phone); the screens are ours, and the
+// app decides how they look (`setLook`; look.js has every setting). It plays what any app casts; the README says what an app can add.
+// An app can send, in customData: `look`, `handedOver` (the film starts at the phone, which hands it over to the provider: that
+// takes a video element with crossorigin) and `film` (an id, the same one its subtitles come with).
+// With a `film`, its languages come as media tracks. They are only a menu on the phone: what is picked there is reported back, and
+// the app then sends those subtitles, or loads the film again with the other audio. Nothing about the film is kept or sent anywhere.
 (function () {
   const at = id => document.getElementById(id);
   const body = document.body, video = at("video");
-  const config = Object.assign({ name: "Cast Player", accent: "", welcome: "Ready to play.", live: "LIVE", logos: {}, colours: {}, clock: "24h", controlsFor: 5,
-    subtitlesNamespace: "urn:x-cast:castplayer.subtitles" }, window.castPlayerConfig);
+  const LOOK_WAIT = 2500; // how long the screen stays black for an app's look
+  const usual = window.castPlayerLook || {};
+  let look = usual;
   const write = (id, text) => { if (at(id)) at(id).textContent = text; };
 
   let hideTimer = null;
@@ -17,7 +18,7 @@
     body.classList.add("shows-controls");
     // How high the controls reach (their shade's upper part is empty), for the subtitles above them.
     document.documentElement.style.setProperty("--controls", `calc(${at("controls").offsetHeight}px - 10.5vw)`);
-    if (!staysOn) hideTimer = setTimeout(() => body.classList.remove("shows-controls"), config.controlsFor * 1000);
+    if (!staysOn) hideTimer = setTimeout(() => body.classList.remove("shows-controls"), look.controlsFor * 1000);
   }
 
   function setState(state) {
@@ -48,42 +49,73 @@
     at("played").style.clipPath = `inset(0 ${left}% 0 0 round 1vw)`;
   }
 
-  /** A picture config.js names, or the https address of any other. One that doesn't load gives way to the usual one. */
-  function setLogo(logo) {
-    const isNamed = Object.prototype.hasOwnProperty.call(config.logos, logo), usual = config.logos.main;
-    const picture = isNamed ? config.logos[logo] : /^https:\/\//i.test(logo) ? logo : usual;
-    for (const image of document.querySelectorAll("[data-logo]")) {
-      image.onerror = () => { if (usual && image.getAttribute("src") !== usual) image.src = usual; else image.removeAttribute("src"); };
-      if (!picture) image.removeAttribute("src"); else if (image.getAttribute("src") !== picture) image.src = picture;
-    }
+  const isText = value => typeof value === "string", isAddress = value => isText(value) && /^https:\/\//i.test(value);
+  const isColour = value => isText(value) && /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(value);
+  const isFill = value => Array.isArray(value) && value.length > 0 && value.every(isColour);
+  const isBetween = (low, high) => value => typeof value === "number" && value >= low && value <= high;
+
+  /** The given values that are what they should be; look.js's for the rest. */
+  function checked(given, usual, checks) {
+    const result = {};
+    for (const key of Object.keys(checks)) result[key] = checks[key](Object(given)[key]) ? given[key] : Object(usual)[key];
+    return result;
+  }
+
+  /** A whole look: what isn't in it goes back to the usual, so nothing stays behind from the app before. */
+  function setLook(given) {
+    given = Object(given);
+    look = checked(given, usual, { name: isText, accent: isText, welcome: isText, live: isText, logo: isAddress, stylesheet: isAddress,
+      clock: value => ["24h", "12h", "off"].includes(value), controlsFor: isBetween(1, 60) });
+    const colours = checked(given.colours, usual.colours, { background: isColour, glow: isColour, fill: isFill, text: isColour, badge: isColour, badgeText: isColour });
+    const lines = checked(given.subtitles, usual.subtitles, { size: isBetween(0.5, 2), colour: isColour, background: isColour });
+    const fill = colours.fill || ["#FFFFFF"];
+    const values = { background: colours.background, glow: colours.glow, text: colours.text, badge: colours.badge, "badge-text": colours.badgeText,
+      fill: `linear-gradient(90deg, ${(fill.length > 1 ? fill : fill.concat(fill)).join(", ")})`,
+      "subtitle-size": lines.size, "subtitle-colour": lines.colour, "subtitle-background": lines.background };
+    for (const key of Object.keys(values)) if (values[key] !== undefined) document.documentElement.style.setProperty("--" + key, values[key]);
+    setName();
+    setLogo();
+    setStylesheet();
+    tick();
   }
 
   function setName() {
-    const { name, accent } = config, hasAccent = accent && name.endsWith(accent);
-    document.title = name;
+    const name = look.name || "", accent = look.accent || "", hasAccent = accent && name.endsWith(accent);
+    document.title = name || "Cast player";
     write("name", hasAccent ? name.slice(0, -accent.length) : name);
     if (hasAccent && at("name")) at("name").appendChild(document.createElement("b")).textContent = accent;
-    write("welcome-text", config.welcome);
-    write("live", config.live);
+    write("welcome-text", look.welcome);
+    write("live", look.live);
   }
 
-  const colour = /^#[0-9a-f]{6}$/i;
-  function setTheme(theme) {
-    if (!theme) return;
-    const set = (name, value) => document.documentElement.style.setProperty(name, value);
-    for (const [name, value] of [["--background", theme.background], ["--glow", theme.glow], ["--badge", theme.badge], ["--badge-text", theme.badgeText]]) {
-      if (colour.test(value)) set(name, value);
+  /** One that doesn't load gives way to the usual one. */
+  function setLogo() {
+    for (const image of document.querySelectorAll("[data-logo]")) {
+      const show = picture => { if (!picture) image.removeAttribute("src"); else if (image.getAttribute("src") !== picture) image.src = picture; };
+      image.onerror = () => show(image.getAttribute("src") !== usual.logo && usual.logo);
+      show(look.logo);
     }
-    if (Array.isArray(theme.fill) && theme.fill.length && theme.fill.every(value => colour.test(value))) {
-      set("--fill", `linear-gradient(90deg, ${theme.fill.concat(theme.fill.length === 1 ? theme.fill : []).join(", ")})`);
-    }
-    setLogo(theme.logo || theme.panda); // `panda`: Panda Player's first versions
   }
+
+  function setStylesheet() {
+    const old = at("stylesheet");
+    if (old && old.getAttribute("href") === look.stylesheet) return;
+    if (old) old.remove();
+    if (!look.stylesheet) return;
+    const link = document.createElement("link");
+    link.id = "stylesheet";
+    link.rel = "stylesheet";
+    link.href = look.stylesheet;
+    document.head.appendChild(link);
+  }
+
+  /** Until now the screen was black: an app's look takes a moment to arrive. */
+  function showLook() { document.documentElement.dataset.look = "ready"; }
 
   // What can be picked, and what is. Until the viewer picked something, the first subtitles that arrive are on.
   let tracks = [], active = [], isPicked = false;
-  const isText = id => tracks.some(track => track.trackId === id && track.type === "TEXT");
-  function setTracks(list, ids, goesOn) { tracks = list || []; active = ids || []; isPicked = Boolean(goesOn) || active.some(isText); }
+  const isSubtitle = id => tracks.some(track => track.trackId === id && track.type === "TEXT");
+  function setTracks(list, ids, goesOn) { tracks = list || []; active = ids || []; isPicked = Boolean(goesOn) || active.some(isSubtitle); }
   function pick(ids) { active = ids || []; isPicked = true; }
 
   // Subtitles: the app reads them out of the film and sends them in batches, [start, end, text] in milliseconds, by track
@@ -97,39 +129,42 @@
     const lines = (subtitles.lines[message.track] || []).concat(message.lines).sort((a, b) => a[0] - b[0] || (a.join() < b.join() ? -1 : 1));
     // Picked again before all of them had come, they come once more from the start.
     subtitles.lines[message.track] = lines.filter((line, i) => !i || line.join() !== lines[i - 1].join());
-    if (isPicked || !isText(message.track)) return false;
+    if (isPicked || !isSubtitle(message.track)) return false;
     pick(active.concat(message.track));
     return true;
   }
   function showSubtitles(seconds) {
     const now = seconds * 1000, isPlaying = ["playing", "paused", "buffering"].includes(body.dataset.state);
-    const lines = subtitles.lines[active.find(isText)] || [];
+    const lines = subtitles.lines[active.find(isSubtitle)] || [];
     const text = isPlaying ? lines.filter(line => line[0] <= now && now < line[1]).map(line => line[2]).join("\n") : "";
-    if (at("subtitles").textContent !== text) at("subtitles").textContent = text;
+    if (at("lines").textContent !== text) at("lines").textContent = text;
   }
 
   function tick() {
-    const is12 = config.clock === "12h";
-    write("clock", config.clock === "off" ? "" : new Date().toLocaleTimeString([], { hour: is12 ? "numeric" : "2-digit", minute: "2-digit", hour12: is12 }));
+    const is12 = look.clock === "12h";
+    write("clock", look.clock === "off" ? "" : new Date().toLocaleTimeString([], { hour: is12 ? "numeric" : "2-digit", minute: "2-digit", hour12: is12 }));
   }
-  setName();
-  setTheme(config.colours);
-  tick();
+  setLook(usual);
   setInterval(tick, 5000);
 
-  window.castPlayer = { setState, setTitle, setTime, setTheme, showControls, subtitlesFor, addSubtitles, showSubtitles, setTracks, pick };
-  // Looked at in a browser, without a Chromecast: index.html?preview, or ?preview=opening, playing, paused, buffering.
-  const preview = new URLSearchParams(location.search).get("preview");
+  window.castPlayer = { setState, setTitle, setTime, setLook, showControls, subtitlesFor, addSubtitles, showSubtitles, setTracks, pick };
+  // Looked at in a browser, without a Chromecast: index.html?preview, or ?preview=opening, playing, paused, buffering. A look to try
+  // goes along as JSON: ?preview&look={"name":"My app"}
+  const page = new URLSearchParams(location.search), preview = page.get("preview");
   if (preview !== null) {
+    if (page.has("look")) setLook(JSON.parse(page.get("look")));
+    showLook();
     setTitle("The title of a film");
     setTime(1325, 5400);
     setState(preview || "idle");
     if (preview === "playing") showControls(true);
+    at("lines").textContent = ["playing", "paused"].includes(preview) ? "This is what subtitles look like,\non two lines." : "";
     return;
   }
 
   const context = cast.framework.CastReceiverContext.getInstance(), manager = context.getPlayerManager();
-  const SUBTITLES = config.subtitlesNamespace;
+  const CHANNEL = "urn:x-cast:castplayer";
+  const OLD_CHANNEL = "urn:x-cast:pandaplayer.subtitles"; // Panda Player's first versions: only subtitles, and `theme` for a look
   const { PlayerState, MessageType } = cast.framework.messages, { EventType } = cast.framework.events;
   manager.setMediaElement(video);
 
@@ -148,7 +183,8 @@
       delete media.tracks;
       delete request.activeTrackIds;
     }
-    setTheme(data.theme);
+    if (data.look) setLook(data.look); else if (data.theme) setLook({ colours: data.theme });
+    showLook();
     setTitle(details.title, details.images && details.images[0] && details.images[0].url);
     setState("opening");
     return request;
@@ -184,9 +220,16 @@
   }
   manager.addEventListener([EventType.PLAYING, EventType.PAUSE, EventType.BUFFERING, EventType.TIME_UPDATE, EventType.MEDIA_FINISHED], update);
   manager.addEventListener([EventType.SEEKING, EventType.SEEKED], () => { update(); if (hasStarted) showControls(body.dataset.state !== "playing"); });
-  context.addCustomMessageListener(SUBTITLES, event => {
-    if (addSubtitles(typeof event.data === "string" ? JSON.parse(event.data) : event.data)) manager.broadcastStatus(true);
+  function takeSubtitles(message) { if (addSubtitles(message)) manager.broadcastStatus(true); }
+  const contents = event => Object(typeof event.data === "string" ? JSON.parse(event.data) : event.data);
+  context.addCustomMessageListener(CHANNEL, event => {
+    const message = contents(event);
+    if (message.look) { setLook(message.look); showLook(); }
+    takeSubtitles(message.subtitles);
   });
+  context.addCustomMessageListener(OLD_CHANNEL, event => takeSubtitles(contents(event)));
   setInterval(() => showSubtitles(video.currentTime), 100);
-  context.start({ customNamespaces: { [SUBTITLES]: cast.framework.system.MessageType.JSON } });
+  setTimeout(showLook, LOOK_WAIT);
+  const { JSON: json } = cast.framework.system.MessageType;
+  context.start({ customNamespaces: { [CHANNEL]: json, [OLD_CHANNEL]: json } });
 })();
