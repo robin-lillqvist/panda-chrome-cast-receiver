@@ -44,7 +44,7 @@ Send it from your app as JSON, on the channel `urn:x-cast:castplayer`, as soon a
   "look": {
     "name": "My Player",
     "accent": "Player",
-    "welcome": "Choose something on your phone",
+    "welcome": "Choose something on your device",
     "logo": "https://example.com/logo.png",
     "colours": { "background": "#140A10", "glow": "#8A2B3F", "fill": ["#FFC247", "#FF5A4F"] },
     "subtitles": { "size": 1.1, "colour": "#FFE9A8", "background": "#000000AA" }

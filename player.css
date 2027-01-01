@@ -60,6 +60,8 @@ h1 b { background: var(--fill); -webkit-background-clip: text; background-clip: 
 .shows-controls #controls, .shows-controls header, [data-state=paused] #paused, [data-state=buffering] #spinner { opacity: 1; }
 [data-state=idle] #controls, [data-state=opening] #controls, [data-state=idle] header { opacity: 0; }
 [data-state=opening] header { background: none; }
+/* Gone at once, not fading behind the next film's title. */
+[data-state=opening] #controls { transition: none; }
 [data-state=idle] #video, [data-state=opening] #video { visibility: hidden; }
 /* Black until the app has sent its look, or hasn't: never first one look, then another. */
 [data-look=waiting] #backdrop, [data-look=waiting] #welcome { opacity: 0; }

@@ -22,9 +22,12 @@
   }
 
   function setState(state) {
-    if (body.dataset.state === state) return;
+    const before = body.dataset.state;
+    if (before === state) return;
     body.dataset.state = state;
-    if (state !== "idle" && state !== "opening") showControls(state !== "playing");
+    // The film starts without them: its title was on the screen until now.
+    if (state === "idle" || state === "opening" || before === "opening") body.classList.remove("shows-controls");
+    else showControls(state !== "playing");
   }
 
   function setTitle(title, poster) {
@@ -207,9 +210,13 @@
   function update() {
     const state = manager.getPlayerState();
     setTime(manager.getCurrentTimeSec(), manager.getDurationSec(), (manager.getMediaInformation() || {}).streamType === "LIVE");
-    if (state === PlayerState.PLAYING) { hasStarted = true; setState("playing"); }
+    // Google's part says "playing" seconds before the first picture: the film has started once it has moved.
+    if (state === PlayerState.PLAYING && video.played.length) hasStarted = true;
+    if (state === PlayerState.PLAYING) setState(hasStarted ? "playing" : "opening");
     else if (state === PlayerState.PAUSED) setState(hasStarted ? "paused" : "opening");
-    else if (state === PlayerState.IDLE) setState("idle");
+    else if (state === PlayerState.IDLE && hasStarted) setState("idle");
+    // The film before says so late, while this one loads already. Only when it stays like that nothing is coming.
+    else if (state === PlayerState.IDLE) setTimeout(() => { if (manager.getPlayerState() === PlayerState.IDLE) setState("idle"); }, 3000);
     else setState(hasStarted ? "buffering" : "opening");
     // Google's part turns down a pick that isn't in its own list, which was empty while the film loaded.
     const media = manager.getMediaInformation();

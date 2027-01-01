@@ -47,4 +47,12 @@ send({name:'<img src=x>'});ok('a name is only text',[text('name'),document.query
 I.LOAD({media:{customData:{look:{name:'With a film'}},metadata:{}}});ok('a look with a film',text('name'),'With a film');
 I.LOAD({media:{metadata:{}}});ok('a film without one keeps it',text('name'),'With a film');
 I.LOAD({media:{customData:{theme:{background:'#111111',panda:'visor'}},metadata:{}}});ok('an older app: its colours',[style('background'),text('name')],['#111111',usual.name]);
+const state=()=>document.body.dataset.state,shown=()=>document.body.classList.contains('shows-controls');
+fire('PLAYING','p');fire('PAUSED','a');ok('paused: the controls',[state(),shown()],['paused',true]);
+MOVED=false;I.LOAD({media:{metadata:{title:'Next'}}});ok('loading: only its own screen',[state(),shown()],['opening',false]);
+fire('PLAYING','p');fire('BUFFERING','b');fire('PLAYING','t');ok('"playing" without a picture is still loading',[state(),shown()],['opening',false]);
+fire('IDLE','f');ok('the film before ending late changes nothing',state(),'opening');
+MOVED=true;fire('PLAYING','t');ok('the film starts without controls',[state(),shown()],['playing',false]);
+fire('BUFFERING','b');ok('then a stop is a stop',state(),'buffering');
+fire('IDLE','f');ok('at its end: the welcome screen',state(),'idle');
 const result=document.createElement('pre');result.textContent=out.join('\n');document.documentElement.appendChild(result);
