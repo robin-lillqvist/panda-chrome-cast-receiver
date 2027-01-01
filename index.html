@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="referrer" content="no-referrer">
+<title>Panda Player</title>
+<link rel="stylesheet" href="player.css">
+</head>
+<body data-state="idle">
+<video id="video"></video>
+
+<div id="backdrop"><div class="glow"></div></div>
+
+<header>
+  <img id="panda" src="panda.png" alt="">
+  <time id="clock"></time>
+</header>
+
+<section id="welcome">
+  <img id="welcome-panda" src="panda.png" alt="">
+  <h1>Panda <b>Player</b></h1>
+  <p>Ready to play. Choose something on your phone.</p>
+</section>
+
+<section id="opening">
+  <img id="poster" alt="">
+  <div>
+    <h2 class="title"></h2>
+    <div class="track"><i></i></div>
+  </div>
+</section>
+
+<section id="controls">
+  <h2 class="title"></h2>
+  <div id="timeline"><i id="played"></i></div>
+  <div id="times"><span id="position"></span><span id="live">LIVE</span><span id="remaining"></span></div>
+</section>
+
+<p id="subtitles"></p>
+
+<svg id="paused" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+<div id="spinner"></div>
+
+<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
