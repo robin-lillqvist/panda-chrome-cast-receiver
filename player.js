@@ -98,6 +98,7 @@
   const { PlayerState, MessageType } = cast.framework.messages, { EventType } = cast.framework.events;
   manager.setMediaElement(video);
 
+  const CAN_EDIT_TRACKS = 1 << 12;
   let hasStarted = false;
   manager.setMessageInterceptor(MessageType.LOAD, request => {
     const media = request.media, data = media.customData || {}, details = media.metadata || {};
@@ -115,7 +116,6 @@
     return request;
   });
 
-  const CAN_EDIT_TRACKS = 1 << 12;
   manager.setMessageInterceptor(MessageType.MEDIA_STATUS, status => {
     if (!tracks.length || !status) return status;
     if (status.media) status.media = Object.assign({}, status.media, { tracks });
@@ -137,6 +137,12 @@
     else if (state === PlayerState.PAUSED) setState(hasStarted ? "paused" : "opening");
     else if (state === PlayerState.IDLE) setState("idle");
     else setState(hasStarted ? "buffering" : "opening");
+    // Google's part turns down a pick that isn't in its own list, which was empty while the film loaded.
+    const media = manager.getMediaInformation();
+    if (hasStarted && tracks.length && media && media.tracks !== tracks) {
+      media.tracks = tracks;
+      manager.addSupportedMediaCommands(CAN_EDIT_TRACKS, false);
+    }
   }
   manager.addEventListener([EventType.PLAYING, EventType.PAUSE, EventType.BUFFERING, EventType.TIME_UPDATE, EventType.MEDIA_FINISHED], update);
   manager.addEventListener([EventType.SEEKING, EventType.SEEKED], () => { update(); if (hasStarted) showControls(body.dataset.state !== "playing"); });
